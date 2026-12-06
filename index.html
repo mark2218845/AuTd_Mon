@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="モニター">
+<meta name="theme-color" content="#1f2937">
+<title>モニター</title>
+<style>
+  :root {
+    --bg: #f3f4f6; --card: #ffffff; --text: #111827; --sub: #6b7280; --line: #e5e7eb;
+    --plus: #d61f1f; --minus: #1f5fd6; --ok: #16a34a; --warn: #d97706; --ng: #dc2626; --off: #9ca3af;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --card: #1a1d24; --text: #e5e7eb; --sub: #9ca3af; --line: #2a2f3a;
+            --plus: #ff6b6b; --minus: #6ea8ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+         padding: env(safe-area-inset-top) 12px calc(24px + env(safe-area-inset-bottom)); }
+  header { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 2px 6px; }
+  header h1 { font-size: 18px; margin: 0; }
+  #age { font-size: 12px; color: var(--sub); }
+  .card { background: var(--card); border-radius: 12px; padding: 12px 14px; margin: 10px 0;
+          box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .lamps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .lamp { text-align: center; font-size: 12px; color: var(--sub); }
+  .lamp b { display: block; font-size: 13px; color: var(--text); margin-top: 2px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--off);
+         margin-right: 4px; vertical-align: -1px; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.ng { background: var(--ng); }
+  .note { font-size: 12px; color: var(--sub); margin-top: 6px; text-align: center; }
+  .sum { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+  .sum div { font-size: 12px; color: var(--sub); }
+  .sum b { display: block; font-size: 19px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .plus { color: var(--plus) !important; } .minus { color: var(--minus) !important; }
+  h2 { font-size: 13px; color: var(--sub); margin: 18px 4px 4px; font-weight: 600; }
+  .pos-head { display: flex; justify-content: space-between; align-items: center; }
+  .sym { font-size: 18px; font-weight: 700; }
+  .badge { font-size: 12px; padding: 1px 8px; border-radius: 10px; color: #fff; margin-left: 6px; }
+  .badge.buy { background: var(--plus); } .badge.sell { background: var(--minus); }
+  .pnl { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin-top: 8px; font-size: 13px; }
+  .grid span { color: var(--sub); } .grid b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .price-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .price-row input { flex: 1; font-size: 20px; padding: 6px 10px; border-radius: 8px; width: 0;
+                     border: 1px solid var(--line); background: var(--bg); color: var(--text);
+                     font-variant-numeric: tabular-nums; }
+  .price-row input.manual { border-color: var(--warn); }
+  button { font-size: 13px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--card); color: var(--text); }
+  .src { font-size: 11px; color: var(--sub); margin-top: 4px; }
+  .empty { color: var(--sub); text-align: center; padding: 6px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 6px 2px; border-top: 1px solid var(--line); vertical-align: top; }
+  tr:first-child td { border-top: 0; }
+  td.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .small { font-size: 11px; color: var(--sub); }
+  .err td { color: var(--ng); } .warnrow td { color: var(--warn); }
+  footer { font-size: 11px; color: var(--sub); text-align: center; margin-top: 18px; }
+  #setup { display: none; }
+</style>
+</head>
+<body>
+<header><h1>自動売買モニター</h1><span id="age">接続中…</span></header>
+
+<div id="setup" class="card">
+  <p><b>まだ設定されていません。</b></p>
+  <p>PC で <code>python monitor_setup.py</code> を実行し、表示された QR コードをこのスマホのカメラで読み取ってください。</p>
+</div>
+
+<div id="main">
+  <div class="card">
+    <div class="lamps">
+      <div class="lamp"><span class="dot" id="l-pc"></span>PC<b id="t-pc">-</b></div>
+      <div class="lamp"><span class="dot" id="l-kabu"></span>kabuステーション<b id="t-kabu">-</b></div>
+      <div class="lamp"><span class="dot" id="l-bot"></span>自動売買<b id="t-bot">-</b></div>
+    </div>
+    <div class="note" id="mode"></div>
+  </div>
+
+  <div class="card sum">
+    <div>実現損益<b id="realized">-</b></div>
+    <div>含み損益<b id="unreal">-</b></div>
+    <div>合計<b id="total">-</b></div>
+  </div>
+
+  <h2>建玉</h2>
+  <div id="positions"><div class="card empty">建玉はありません</div></div>
+
+  <h2>本日の取引</h2>
+  <div class="card"><table id="trades"></table></div>
+
+  <h2>エラー・警告</h2>
+  <div class="card"><table id="errors"></table></div>
+
+  <footer>
+    <div id="settings"></div>
+    <div style="margin-top:10px"><button id="forget">このスマホから鍵を削除</button></div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- 設定(鍵は # 以降 → このスマホにだけ保存)
+const STORE = "tm_cfg";
+function readConfig() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("db") && h.get("ch") && h.get("k")) {
+    const cfg = { db: h.get("db"), ch: h.get("ch"), k: h.get("k") };
+    localStorage.setItem(STORE, JSON.stringify(cfg));
+    history.replaceState(null, "", location.pathname + location.search);   // 鍵を URL から消す
+    return cfg;
+  }
+  try { return JSON.parse(localStorage.getItem(STORE) || "null"); } catch { return null; }
+}
+const cfg = readConfig();
+document.getElementById("forget").onclick = () => {
+  if (confirm("このスマホに保存した鍵を削除します。もう一度見るには QR コードの読み取りが必要です。")) {
+    localStorage.removeItem(STORE); location.reload();
+  }
+};
+
+// ---------------------------------------------------------------- 復号(AES-256-GCM)
+function b64urlToBytes(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/"); s += "=".repeat((4 - s.length % 4) % 4);
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
+}
+let keyPromise = null;
+async function decrypt(sealed) {
+  if (!sealed || !sealed.iv || !sealed.ct) return null;
+  keyPromise ||= crypto.subtle.importKey("raw", b64urlToBytes(cfg.k), "AES-GCM", false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64urlToBytes(sealed.iv) },
+                                            await keyPromise, b64urlToBytes(sealed.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+// ---------------------------------------------------------------- 表示用
+const $ = id => document.getElementById(id);
+const fmtYen = v => (v == null || isNaN(v)) ? "-" : (v > 0 ? "+" : "") + Math.round(v).toLocaleString("ja-JP") + "円";
+const fmtNum = v => (v == null || isNaN(v)) ? "-" : Number(v).toLocaleString("ja-JP", { maximumFractionDigits: 1 });
+const sign = v => v > 0 ? "plus" : v < 0 ? "minus" : "";
+const jst = (t, sec) => new Date(t).toLocaleTimeString("ja-JP",
+  { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: sec ? "2-digit" : undefined });
+const isoTime = s => s ? s.slice(11, 16) : "";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function ago(ms) {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  return s < 60 ? `${s}秒前` : s < 3600 ? `${Math.floor(s / 60)}分前` : `${Math.floor(s / 3600)}時間前`;
+}
+function marketOpen(now = new Date()) {     // 東証の立会時間(日本時間)
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", weekday: "short",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).map(x => [x.type, x.value]));
+  if (p.weekday === "Sat" || p.weekday === "Sun") return false;
+  const m = +p.hour * 60 + +p.minute;
+  return (m >= 540 && m < 690) || (m >= 750 && m < 930);
+}
+
+// ---------------------------------------------------------------- 状態
+let state = null, prices = null, lastRecv = 0;
+const manual = {};          // 銘柄 → 手で入れた現在値
+
+function lamp(id, cls, text) { $("l-" + id).className = "dot " + cls; $("t-" + id).textContent = text; }
+
+function renderStatus() {
+  const now = Date.now();
+  const lastData = Math.max(state?.t || 0, prices?.t || 0);
+  $("age").textContent = lastRecv ? `最終更新 ${ago(lastData || lastRecv)}` : "接続中…";
+  if (!state) return;
+  const running = state.running;
+  const stale = now - lastData > 7 * 60 * 1000;          // state は5分ごとに届く
+  const recentErr = (state.errors || []).filter(e => now - e.t < 10 * 60 * 1000);
+  // PC
+  if (running && stale) lamp("pc", "ng", "応答なし");
+  else if (running) lamp("pc", "ok", "稼働中");
+  else lamp("pc", "", "停止中");
+  // kabuステーション
+  const lastTick = Math.max(state.kabu?.last_tick || 0, ...Object.values(prices?.pt || {}), 0);
+  const connErr = recentErr.some(e => /接続できません|WebSocket|トークン/.test(e.msg) && now - e.t < 5 * 60 * 1000);
+  if (!running) lamp("kabu", "", "-");
+  else if (stale) lamp("kabu", "ng", "不明");
+  else if (connErr) lamp("kabu", "ng", "接続エラー");
+  else if (marketOpen() && (!lastTick || now - lastTick > 3 * 60 * 1000)) lamp("kabu", "warn", "時価なし");
+  else lamp("kabu", "ok", "正常");
+  // 自動売買
+  if (!running) lamp("bot", "", state.stop_reason || "停止中");
+  else if (stale) lamp("bot", "ng", "応答なし");
+  else if (recentErr.some(e => e.level === "error")) lamp("bot", "warn", "エラーあり");
+  else lamp("bot", "ok", "稼働中");
+  const mode = state.test ? "接続テストのデータです"
+    : `${state.env === "prod" ? "本番" : "検証用"} ・ ${state.execute ? "実際に発注" : "紙上売買(注文なし)"}`
+      + (state.started ? ` ・ ${isoTime(state.started)} 開始` : "");
+  $("mode").textContent = mode;
+}
+
+function currentPrice(sym) {
+  if (manual[sym] != null) return { price: manual[sym], src: "手入力" };
+  const p = prices?.p?.[sym];
+  if (p == null) return { price: null, src: "時価なし" };
+  const t = prices.pt?.[sym] || prices.t;
+  return { price: p, src: `PC から ${jst(t, true)}(${ago(t)})` };
+}
+
+function renderPositions() {
+  const box = $("positions");
+  const list = state?.positions || [];
+  let unreal = 0, hasUnreal = false;
+  if (!list.length) {
+    box.innerHTML = '<div class="card empty">建玉はありません</div>';
+  } else {
+    // 入力中の欄は作り直さない(入力が消えないように)
+    const keys = list.map(p => p.symbol + p.side + p.qty + p.entry_price).join("|");
+    if (box.dataset.keys !== keys) {
+      box.dataset.keys = keys;
+      box.innerHTML = list.map(p => `
+        <div class="card" data-sym="${esc(p.symbol)}">
+          <div class="pos-head">
+            <div><span class="sym">${esc(p.symbol)}</span><span class="badge ${p.side}">${p.side === "buy" ? "買" : "売"}</span>
+              <span class="small">${p.qty.toLocaleString()}株</span></div>
+            <div class="pnl" data-f="pnl">-</div>
+          </div>
+          <div class="grid">
+            <span>建値</span><b>${fmtNum(p.entry_price)}</b>
+            <span>ストップ</span><b>${fmtNum(p.stop_price)}</b>
+            <span>建て時刻</span><b>${isoTime(p.entry_time)}</b>
+            <span>ストップまで</span><b data-f="dist">-</b>
+          </div>
+          <div class="price-row">
+            <input type="number" inputmode="decimal" step="any" data-f="price" placeholder="現在値">
+            <button data-f="auto">自動</button>
+          </div>
+          <div class="src" data-f="src"></div>
+        </div>`).join("");
+      box.querySelectorAll("[data-sym]").forEach(card => {
+        const sym = card.dataset.sym, input = card.querySelector('[data-f="price"]');
+        input.addEventListener("input", () => {
+          const v = parseFloat(input.value);
+          if (isNaN(v)) delete manual[sym]; else manual[sym] = v;
+          render();
+        });
+        card.querySelector('[data-f="auto"]').onclick = () => { delete manual[sym]; render(); };
+      });
+    }
+    for (const p of list) {
+      const card = box.querySelector(`[data-sym="${CSS.escape(p.symbol)}"]`);
+      if (!card) continue;
+      const { price, src } = currentPrice(p.symbol);
+      const input = card.querySelector('[data-f="price"]');
+      if (document.activeElement !== input && manual[p.symbol] == null) input.value = price ?? "";
+      input.classList.toggle("manual", manual[p.symbol] != null);
+      card.querySelector('[data-f="src"]').textContent = src;
+      const dir = p.side === "buy" ? 1 : -1;
+      const pnlEl = card.querySelector('[data-f="pnl"]');
+      if (price != null) {
+        const pnl = (price - p.entry_price) * dir * p.qty;
+        unreal += pnl; hasUnreal = true;
+        pnlEl.textContent = fmtYen(pnl); pnlEl.className = "pnl " + sign(pnl);
+        card.querySelector('[data-f="dist"]').textContent =
+          fmtNum(Math.abs(price - p.stop_price)) + "円";
+      } else {
+        pnlEl.textContent = "-"; pnlEl.className = "pnl";
+      }
+    }
+  }
+  const realized = state?.realized ?? null;
+  $("realized").textContent = fmtYen(realized); $("realized").className = sign(realized);
+  $("unreal").textContent = list.length ? (hasUnreal ? fmtYen(unreal) : "-") : fmtYen(0);
+  $("unreal").className = sign(unreal);
+  const total = (realized || 0) + unreal;
+  $("total").textContent = state ? fmtYen(total) : "-"; $("total").className = sign(total);
+}
+
+function renderLists() {
+  const trades = (state?.trades || []).slice().reverse();
+  $("trades").innerHTML = trades.length ? trades.map(t => `
+    <tr><td>${isoTime(t.exit_time)}<div class="small">${isoTime(t.entry_time)} 建</div></td>
+      <td>${esc(t.symbol)} ${t.side === "buy" ? "買" : "売"} ${t.qty}株<div class="small">${esc(t.reason)}</div></td>
+      <td class="r">${fmtNum(t.entry)} → ${fmtNum(t.exit)}</td>
+      <td class="r ${sign(t.pnl)}">${fmtYen(t.pnl)}</td></tr>`).join("")
+    : '<tr><td class="empty">まだありません</td></tr>';
+  const errs = (state?.errors || []).slice().reverse();
+  $("errors").innerHTML = errs.length ? errs.map(e => `
+    <tr class="${e.level === "error" ? "err" : "warnrow"}"><td style="white-space:nowrap">${jst(e.t)}</td>
+      <td>${esc(e.msg)}</td></tr>`).join("")
+    : '<tr><td class="empty">ありません</td></tr>';
+  const s = state?.settings;
+  $("settings").textContent = s ? `銘柄 ${(state.symbols || []).join(", ")} ・ ストップ ${s.stop} ・ 新規 ${s.entry} ・ 強制返済 ${s.force_close}` : "";
+}
+
+function render() { renderStatus(); renderPositions(); }
+
+// ---------------------------------------------------------------- Firebase の受信(REST ストリーミング)
+let tree = {}, es = null;
+function applyEvent(path, data) {
+  const parts = path.split("/").filter(Boolean);
+  if (!parts.length) { tree = data || {}; return; }
+  let node = tree;
+  for (const p of parts.slice(0, -1)) node = node[p] ||= {};
+  node[parts.at(-1)] = data;
+}
+async function refreshFromTree(changed) {
+  try {
+    if (changed.has("state")) { state = await decrypt(tree.state); renderLists(); }
+    if (changed.has("prices")) prices = await decrypt(tree.prices);
+  } catch (e) {
+    $("age").textContent = "復号できません(QR コードを読み直してください)";
+    return;
+  }
+  render();
+}
+function connect() {
+  if (es) es.close();
+  es = new EventSource(`${cfg.db}/monitor/${encodeURIComponent(cfg.ch)}.json`);
+  const handler = ev => {
+    const { path, data } = JSON.parse(ev.data);
+    lastRecv = Date.now();
+    const changed = new Set();
+    if (ev.type === "patch") {
+      for (const [k, v] of Object.entries(data || {})) { applyEvent(path + "/" + k, v); changed.add((path + "/" + k).split("/").filter(Boolean)[0]); }
+    } else {
+      applyEvent(path, data);
+      const top = path.split("/").filter(Boolean)[0];
+      if (top) changed.add(top); else { changed.add("state"); changed.add("prices"); }
+    }
+    refreshFromTree(changed);
+  };
+  es.addEventListener("put", handler);
+  es.addEventListener("patch", handler);
+  es.addEventListener("cancel", () => { $("age").textContent = "読み取りが拒否されました(ルールを確認)"; });
+  es.onerror = () => { if (!lastRecv) $("age").textContent = "接続できません。再接続中…"; };
+}
+
+if (!cfg) {
+  $("setup").style.display = "block"; $("main").style.display = "none"; $("age").textContent = "";
+} else {
+  connect();
+  setInterval(renderStatus, 1000);                       // 「何秒前」とランプを毎秒更新
+  document.addEventListener("visibilitychange", () => {   // スマホで画面に戻ったら再接続
+    if (document.visibilityState === "visible" && (!es || es.readyState === EventSource.CLOSED)) connect();
+  });
+}
+</script>
+</body>
+</html>
