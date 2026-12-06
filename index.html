@@ -113,15 +113,18 @@ function readConfig() {
   if (h.get("db") && h.get("ch") && h.get("k")) {
     const cfg = { db: h.get("db"), ch: h.get("ch"), k: h.get("k") };
     localStorage.setItem(STORE, JSON.stringify(cfg));
-    history.replaceState(null, "", location.pathname + location.search);   // 鍵を URL から消す
+    // 鍵は URL に残す: ホーム画面に追加したアイコンは別の保存領域で開くことがある(iPhone など)ため、
+    // 登録する URL に鍵が入っている必要がある。# 以降はサーバーへは送られない
     return cfg;
   }
   try { return JSON.parse(localStorage.getItem(STORE) || "null"); } catch { return null; }
 }
 const cfg = readConfig();
 document.getElementById("forget").onclick = () => {
-  if (confirm("このスマホに保存した鍵を削除します。もう一度見るには QR コードの読み取りが必要です。")) {
-    localStorage.removeItem(STORE); location.reload();
+  if (confirm("このスマホに保存した鍵を削除します。もう一度見るには QR コードの読み取りが必要です。\n" +
+              "(ホーム画面のアイコンやお気に入りも削除してください)")) {
+    localStorage.removeItem(STORE);
+    location.replace(location.pathname);
   }
 };
 
