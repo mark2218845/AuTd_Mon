@@ -337,14 +337,26 @@ function connect() {
   es.onerror = () => { if (!lastRecv) $("age").textContent = "接続できません。再接続中…"; };
 }
 
+// 電池の節約: 画面を見ていない間(別のアプリ・画面オフ)は受信と毎秒の更新を止め、戻ったらつなぎ直す
+let timer = null;
+function resume() {
+  if (!es || es.readyState === EventSource.CLOSED) connect();   // つなぎ直すと最新の内容が一度に届く
+  if (!timer) timer = setInterval(renderStatus, 1000);          // 「何秒前」とランプを毎秒更新
+  renderStatus();
+}
+function pause() {
+  if (es) { es.close(); es = null; }
+  if (timer) { clearInterval(timer); timer = null; }
+}
 if (!cfg) {
   $("setup").style.display = "block"; $("main").style.display = "none"; $("age").textContent = "";
 } else {
-  connect();
-  setInterval(renderStatus, 1000);                       // 「何秒前」とランプを毎秒更新
-  document.addEventListener("visibilitychange", () => {   // スマホで画面に戻ったら再接続
-    if (document.visibilityState === "visible" && (!es || es.readyState === EventSource.CLOSED)) connect();
+  resume();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") resume(); else pause();
   });
+  window.addEventListener("pagehide", pause);
+  window.addEventListener("pageshow", () => { if (document.visibilityState === "visible") resume(); });
 }
 </script>
 </body>
